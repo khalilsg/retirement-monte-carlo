@@ -26,6 +26,17 @@ export function renderFan(r) {
   let md = "M" + xOf(0) + "," + yOf(r.pcts.p50[0]); for (let y = 1; y <= h; y++) md += "L" + xOf(y) + "," + yOf(r.pcts.p50[y]);
   svg.appendChild(svgEl("path", { d: md, fill: "none", stroke: "var(--band-line)", "stroke-width": 2.2, "stroke-linejoin": "round" }));
   if (r.A > 0) { const rx = xOf(r.A); svg.appendChild(svgEl("line", { x1: rx, x2: rx, y1: m.t, y2: m.t + ih, stroke: "var(--ink)", "stroke-width": 1.2, "stroke-dasharray": "4 3", opacity: .5 })); const rl = svgEl("text", { x: rx + 4, y: m.t + 10 * k, class: "axis-title" }); rl.setAttribute("font-weight", "600"); rl.textContent = "retires at " + r.retAge; svg.appendChild(rl); }
+  // Only the date goes here; the money that has to last until it gets its own chart,
+  // because at this scale it can't be seen (see charts/bridge.js). A row below the
+  // retirement label, which is often just a few years to the left, and on the other side
+  // of its line near the right edge.
+  const b = r.bridge;
+  if (b && b.unlockAge - r.ca <= h) {
+    const ux = xOf(b.unlockAge - r.ca), flip = ux > m.l + iw * .7;
+    svg.appendChild(svgEl("line", { x1: ux, x2: ux, y1: m.t, y2: m.t + ih, stroke: "var(--ink)", "stroke-width": 1.2, "stroke-dasharray": "1 3", opacity: .5 }));
+    const ul = svgEl("text", { x: ux + (flip ? -4 : 4), y: m.t + 23 * k, class: "axis-title", "font-weight": "600", "text-anchor": flip ? "end" : "start" });
+    ul.textContent = "unlocks at " + b.unlockAge; svg.appendChild(ul);
+  }
   const xt = svgEl("text", { class: "axis-title", x: m.l + iw / 2, y: H - 3 * k, "text-anchor": "middle" }); xt.textContent = "Age"; svg.appendChild(xt);
   const at = svgEl("text", { class: "axis-title", transform: `translate(${14 * k},${m.t + ih / 2}) rotate(-90)`, "text-anchor": "middle" }); at.textContent = isPrivate() ? "Balance (× today's)" : "Balance (today's $)"; svg.appendChild(at);
   const hoverLine = svgEl("line", { y1: m.t, y2: m.t + ih, stroke: "var(--ink)", "stroke-width": 1, "stroke-dasharray": "3 3", opacity: 0 }); svg.appendChild(hoverLine);

@@ -63,3 +63,31 @@ export function streamArrays(p) {
   }
   return { n, amt, from, to, cola, sf };
 }
+
+// The age-restricted slice of the portfolio: 401(k)s, IRAs, anything a penalty-free
+// withdrawal can't reach until a given age.
+//
+// This is deliberately not a second portfolio. Both pots hold the same mix and earn
+// the same sampled year, and once the lock lifts they are spent interchangeably, so
+// the total balance follows exactly the path it always did. All that has to be carried
+// alongside it is how much of that total can't be touched yet — and the plan now has a
+// second way to fail: spending that exceeds the rest while the locked part is still
+// sitting there. `total - locked` is the bridge.
+//
+//   L       = modeled years during which the lock holds AND can matter. 0 means there
+//             is no bridge at all: the option is off, the accounts are already open, or
+//             retirement starts after they are (a paycheck covers every locked year).
+//             Folding all of those into 0 lets the hot loops test one thing, `y < L`.
+//   start   = locked dollars today
+//   contrib = locked dollars added per working year
+//
+// Shares rather than dollar amounts so that anything varying the balance — a sweep, the
+// tornado, the corridor's bisection — scales both pots together instead of quietly
+// changing the split as well.
+export function lockOf(p) {
+  const { ca, A } = phaseOf(p);
+  const share = p.lockShare || 0, cShare = p.lockContrib || 0;
+  const L = p.lockMode === "locked" && (share > 0 || cShare > 0) ? p.lockAge - ca : 0;
+  if (!(L > A)) return { L: 0, start: 0, contrib: 0 };
+  return { L, start: p.start * share, contrib: (p.contribution || 0) * cShare };
+}

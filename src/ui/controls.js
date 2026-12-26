@@ -173,6 +173,9 @@ export function syncLabels() {
   syncValueText();
   const A = Math.max(0, p.retAge - p.curAge), R = Math.max(1, Math.max(p.retAge, p.curAge) + 1 <= p.endAge ? p.endAge - Math.max(p.curAge, p.retAge) : 1);
   el("ret-age-hint").textContent = A > 0 ? `${A} yrs saving, then ${R} yrs retired` : `Already retired — ${R} yrs to fund`;
+  // The split in money, since a percentage is what the model wants but a balance is what
+  // a statement shows you.
+  el("lock-split").textContent = fmtMoney(p.start * (1 - p.lockShare)) + " reachable today, " + fmtMoney(p.start * p.lockShare) + " locked until " + p.lockAge + ".";
   const tot = streams.reduce((a, s) => a + (+s.amount || 0), 0);
   el("inc-sum").textContent = tot > 0 ? fmtMoney(tot, true) + "/yr" : "";
   syncStreamNotes(p);
@@ -233,6 +236,10 @@ export function initValueInputs(onCommit) {
 // Show/hide the panels tied to the current mode selects.
 export function toggleModePanels() {
   el("contrib-field").hidden = !(+el("ret-age").value > +el("cur-age").value);
+  // The contribution split goes with the contribution itself: once you've stopped
+  // working there is nothing left to divide.
+  el("lock-fields").hidden = el("lock-mode").value !== "locked";
+  el("lock-contrib-field").hidden = el("contrib-field").hidden;
   el("guardrail-fields").hidden = el("spend-mode").value !== "guardrails";
   const glide = el("alloc-mode").value === "glide";
   el("glide-alloc").hidden = !glide; el("fixed-alloc").hidden = glide;

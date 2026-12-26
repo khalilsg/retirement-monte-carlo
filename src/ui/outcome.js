@@ -2,7 +2,7 @@
 // the risk meter, and the summary stat tiles.
 import { el } from "../dom.js";
 import { fmtMoney } from "../format.js";
-import { currentSims } from "./controls.js";
+import { currentSims, readParams } from "./controls.js";
 import { stageSummary } from "./announce.js";
 
 export function renderOutcome(r) {
@@ -25,6 +25,9 @@ export function renderOutcome(r) {
   el("prob-ci").textContent = "95% CI " + ciLo.toFixed(1) + "–" + ciHi.toFixed(1) + "%";
   el("meter-mk").style.left = "calc(" + Math.max(0, Math.min(100, r.successPct)) + "% - 1.5px)";
   el("hz-label").textContent = r.retYears;
+  const bridge = bridgeText(r);
+  el("bridge-note").textContent = bridge;
+  el("bridge-note").hidden = !bridge;
   const stats = [];
   if (r.A > 0) stats.push({ k: "Median nest egg at retirement", v: fmtMoney(r.medNest), sm: true });
   stats.push({ k: "Median end balance", v: fmtMoney(r.medEnd) }, { k: "10th-pct end balance", v: fmtMoney(r.p10End) });
@@ -39,5 +42,19 @@ export function renderOutcome(r) {
     `Success probability ${r.successPct.toFixed(1)} percent — ${label.replace("—", ",").toLowerCase()}. ` +
     `95 percent confidence interval ${ciLo.toFixed(1)} to ${ciHi.toFixed(1)} percent, ` +
     `from ${n.toLocaleString("en-US")} simulations over a ${r.retYears}-year retirement. ` +
-    stats.map(s => `${s.k}: ${s.v}`).join(". ") + ".");
+    stats.map(s => `${s.k}: ${s.v}`).join(". ") + "." + (bridge ? " " + bridge : ""));
+}
+
+// What the locked accounts are doing to the headline. Two figures, because either alone
+// misleads: how often the bridge runs dry overstates the problem (some of those paths
+// were going to fail later regardless), and the points it costs says nothing about how
+// close the rest came. Empty when nothing is locked.
+function bridgeText(r) {
+  const p = readParams(), b = r.bridge;
+  if (p.lockMode !== "locked") return "";
+  if (!b) return p.lockShare > 0 || p.lockContrib > 0
+    ? `Nothing to bridge: your accounts unlock at ${p.lockAge}, and you retire at ${r.retAge}.` : "";
+  return `You'd retire with ${fmtMoney(b.p50[r.A])} reachable in the median run (${fmtMoney(b.p10[r.A])} at the 10th percentile) ` +
+    `to last until ${b.unlockAge}. It runs dry before then in ${b.shortPct.toFixed(1)}% of runs. ` +
+    `If every account were reachable, success would be ${b.openPct.toFixed(1)}%, so the age restriction costs ${b.costPct.toFixed(1)} points.`;
 }

@@ -45,7 +45,7 @@ import { simSuccess } from "./simulate.js";
 import { solveAge, solveSpend, applyVariant } from "./ladder.js";
 import { getIndex, MAXY } from "./rng.js";
 import { RS, RB, INF } from "../data/history.js";
-import { phaseOf, allocFor, streamArrays } from "./model.js";
+import { phaseOf, allocFor, streamArrays, lockOf } from "./model.js";
 import { q } from "./simulate.js";
 
 // The quantiles the fan is solved at. The outer pair bounds the band drawn behind
@@ -60,14 +60,25 @@ export const FAN_PCTS = [0.10, 0.50, 0.90];
 // the retirement years as well would be most of the cost of simFull for a number it
 // throws away. Income streams still matter here — a scenario that replaces the
 // plan's streams can remove one that was paying before the date.
-export function simArrival(p, nSims) {
+export function simArrival(p, nSims) { return arrivalPaths(p, nSims).nests; }
+
+// The same distribution, plus how much of each arriving balance is still locked away.
+//
+// The locked share at the date is not the share today: contributions may be split
+// differently from the balance, so it drifts, and by more on a path where growth was
+// poor and contributions make up more of the total. `lockedAt(pct)` therefore reads it
+// off the paths that actually arrived near that quantile — a 5%-wide window, since one
+// path is noise — rather than carrying today's figure forward to a date it was never
+// about.
+function arrivalPaths(p, nSims) {
   const IDX = getIndex();
   const w = allocFor(p), fee = p.fee, txf = 1 - (p.tax || 0), contrib = p.contribution || 0;
   const A = phaseOf(p).A;
   const S = streamArrays(p), sn = S.n, sAmt = S.amt, sFrom = S.from, sTo = S.to, sCola = S.cola, sf = S.sf;
-  const out = new Float64Array(nSims);
+  const K = lockOf(p), L = K.L;
+  const out = new Float64Array(nSims), locked = new Float64Array(nSims);
   for (let s = 0; s < nSims; s++) {
-    let bal = p.start, cumInf = 1;
+    let bal = p.start, lock = K.start, cumInf = 1;
     const bx = s * MAXY;
     for (let y = 0; y < A; y++) {
       let inc = 0;
@@ -79,14 +90,22 @@ export function simArrival(p, nSims) {
       // applies only to a net withdrawal, exactly as in the simulators.
       const net = -inc - contrib;
       bal -= net > 0 ? net / txf : net;
-      const j = IDX[bx + y];
-      bal *= 1 + (w[y] * RS[j] + (1 - w[y]) * RB[j] - fee);
+      lock += K.contrib;
+      const j = IDX[bx + y], g = 1 + (w[y] * RS[j] + (1 - w[y]) * RB[j] - fee);
+      bal *= g; lock *= g;
       cumInf *= INF[j];
     }
-    out[s] = bal;
+    out[s] = bal; locked[s] = lock;
   }
-  out.sort();
-  return out;
+  const order = L ? Array.from(out.keys()).sort((a, b) => out[a] - out[b]) : null;
+  const lockedAt = pct => {
+    if (!L) return 0;
+    const mid = Math.round(pct * (nSims - 1)), half = Math.max(1, Math.round(nSims * 0.025));
+    let l = 0, b = 0;
+    for (let i = Math.max(0, mid - half); i <= Math.min(nSims - 1, mid + half); i++) { l += locked[order[i]]; b += out[order[i]]; }
+    return b > 0 ? l / b : 0;
+  };
+  return { nests: Float64Array.from(out).sort(), lockedAt };
 }
 
 // The date a cell's answer lands on, or null when there isn't one.
@@ -117,11 +136,11 @@ export function solveFan(p, nSims, cfg, tier, variant, cell) {
   // for a spend-anchored tier is the age that cell solved for — not the plan's
   // retirement age. A tier answering "earliest age 44" needs its fan at 44.
   const arriving = Object.assign({}, base, { retAge: date });
-  const nests = simArrival(arriving, nSims);
+  const { nests, lockedAt } = arrivalPaths(arriving, nSims);
   const points = FAN_PCTS.map(pct => {
     const balance = q(nests, pct);
     // Standing at the date with that balance: the plan's remaining life, re-asked.
-    const at = Object.assign({}, base, { curAge: date, start: balance });
+    const at = Object.assign({}, base, { curAge: date, start: balance, lockShare: lockedAt(pct) });
     const solved = tier.anchor === "age"
       ? Object.assign({ solvedFor: "spend" }, solveSpend(at, nSims, cfg.target, date, cfg.maxSpend))
       : Object.assign({ solvedFor: "age" }, solveAge(at, nSims, cfg.target, tier.spend));

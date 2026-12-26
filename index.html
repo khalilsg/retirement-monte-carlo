@@ -127,6 +127,43 @@
       </div>
 
       <div class="field">
+        <label for="lock-mode">Account access</label>
+        <select id="lock-mode">
+          <option value="open">All of it, any time</option>
+          <option value="locked">Some locked until a set age</option>
+        </select>
+      </div>
+
+      <div class="subpanel" id="lock-fields" hidden>
+        <div class="field">
+          <div class="field-head">
+            <label for="lock-share">Locked share of balance</label>
+            <span class="val"><input type="number" class="val-num" id="lock-share-v" data-range="lock-share" min="0" max="100" step="1" value="50" aria-label="Locked share of balance, percent, exact value">%</span>
+          </div>
+          <input type="range" id="lock-share" min="0" max="100" step="1" value="50" aria-describedby="lock-split">
+          <p class="hint" id="lock-split"></p>
+        </div>
+        <div class="field" id="lock-contrib-field" hidden>
+          <div class="field-head">
+            <label for="lock-contrib">Locked share of contributions</label>
+            <span class="val"><input type="number" class="val-num" id="lock-contrib-v" data-range="lock-contrib" min="0" max="100" step="1" value="50" aria-label="Locked share of contributions, percent, exact value">%</span>
+          </div>
+          <input type="range" id="lock-contrib" min="0" max="100" step="1" value="50" aria-describedby="lock-hint">
+        </div>
+        <div class="field">
+          <div class="field-head">
+            <label for="lock-age">Unlock age</label>
+            <span class="val"><input type="number" class="val-num" id="lock-age-v" data-range="lock-age" min="50" max="75" step="1" value="60" aria-label="Unlock age, exact value"></span>
+          </div>
+          <input type="range" id="lock-age" min="50" max="75" step="1" value="60" aria-describedby="lock-hint">
+        </div>
+        <p class="hint" id="lock-hint">401(k)s and traditional IRAs are locked; brokerage, cash, and Roth IRA contributions aren't.
+          Retire before the unlock age and the reachable part has to cover the gap alone. If it runs dry, that
+          run counts as a failure, however much is still locked. 60 is the first full year after 59½; use 55 if
+          you'll qualify for the Rule of 55. Both parts share one allocation and one tax rate.</p>
+      </div>
+
+      <div class="field">
         <div class="field-head">
           <label for="spend">Annual spending</label>
           <span class="val" id="spend-v"></span>
@@ -314,7 +351,20 @@
         <!-- A marker on a gradient, restating the number printed above it. -->
         <div class="meter" aria-hidden="true"><div class="mk" id="meter-mk"></div></div>
         <div class="meter-scale" aria-hidden="true"><span>0%</span><span>25</span><span>50</span><span>75</span><span>100%</span></div>
+        <p class="hint" id="bridge-note" hidden></p>
         <div class="stats" id="stats"></div>
+      </section>
+
+      <section class="card chart-card" id="bridge-card" aria-labelledby="bridge-h" hidden>
+        <div class="chart-head">
+          <div><h2 class="card-title" id="bridge-h">Bridge</h2><p class="card-sub">The money you can reach before your locked accounts open. Where the band touches zero, a bad run has nothing left to spend and years still to wait.</p></div>
+          <div class="legend">
+            <span class="li"><span class="swatch" style="background:var(--band-outer)"></span>10th–90th</span>
+            <span class="li"><span class="swatch line" style="background:var(--band-line)"></span>Median</span>
+          </div>
+        </div>
+        <svg id="bridge" viewBox="0 0 760 280" role="img" aria-label="Reachable money before locked accounts open"></svg>
+        <details class="method"><summary>Show data table</summary><div class="scroll-x" tabindex="0"><table class="datatable" id="bridge-table"></table></div></details>
       </section>
 
       <section class="card chart-card" aria-labelledby="fan-h">

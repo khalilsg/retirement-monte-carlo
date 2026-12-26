@@ -12,6 +12,12 @@
 // borrow one from, and the relevance test that a `sweep.when` already carries for
 // everything else. An entry missing a name is printed under its bare param key rather
 // than dropped, so the omission shows up in the output instead of silently shrinking it.
+//
+// `absent` belongs on any entry added after the scenario codec's BASE was frozen: the
+// value a scenario written before the entry existed implicitly had. The codec leaves the
+// field out when it matches and loading puts it back, so an old link opens as the plan it
+// always was, whatever the form held a moment earlier. Being the meaning of codes already
+// in circulation, it is as frozen as BASE is.
 import { fmtMoney, fmtFull, parseNum, commafy, isPrivate } from "../format.js";
 
 // How a control's four representations relate for a given value "kind":
@@ -48,6 +54,24 @@ const RAW_PARAMS = [
 
   { param: "contribution", el: "contrib", repr: "money", scen: "ct", label: { id: "contrib-v", fmt: v => fmtMoney(v, true) },
     sweep: { key: "contrib", label: "Annual contribution", kind: "money", flow: true, apply: (pp, v) => pp.contribution = v, cur: p => p.contribution, min: 0, range: p => [0, Math.max(50000, Math.round(p.spend / 1000) * 1000)], when: p => p.retAge > p.curAge, tw: p => [p.contribution * .7, p.contribution * 1.3] } },
+
+  // Age-restricted accounts. The mode is a switch rather than "0% locked means off" so
+  // that the three figures behind it stay out of the way — of the form and of every
+  // sensitivity ranking — for a plan that doesn't care. See lockOf in engine/model.js.
+  { param: "lockMode", el: "lock-mode", repr: "select", scen: "lm", opts: ["open", "locked"], absent: "open",
+    promptLabel: "Account access", promptWhen: p => p.lockMode === "locked" },
+
+  { param: "lockShare", el: "lock-share", repr: "pct", scen: "ls", absent: 50, label: { id: "lock-share-v" },
+    sweep: { label: "Balance locked (%)", kind: "pctInt", int: true, apply: (pp, v) => pp.lockShare = v / 100, cur: p => p.lockShare * 100, min: 0, max: 100, range: () => [0, 100], when: p => p.lockMode === "locked", tw: p => [p.lockShare * 100 - 15, p.lockShare * 100 + 15] } },
+
+  { param: "lockContrib", el: "lock-contrib", repr: "pct", scen: "lc", absent: 50, label: { id: "lock-contrib-v" },
+    sweep: { label: "Contrib. locked (%)", kind: "pctInt", int: true, apply: (pp, v) => pp.lockContrib = v / 100, cur: p => p.lockContrib * 100, min: 0, max: 100, range: () => [0, 100], when: p => p.lockMode === "locked" && p.retAge > p.curAge, tw: p => [p.lockContrib * 100 - 15, p.lockContrib * 100 + 15] } },
+
+  // No tornado range: the date is set by law and by the plan's rules, not something an
+  // estimate can be off by a few years on. It still sweeps, for "what if I can use the
+  // Rule of 55".
+  { param: "lockAge", el: "lock-age", repr: "int", scen: "la", absent: 60, label: { id: "lock-age-v" },
+    sweep: { label: "Unlock age", kind: "int", int: true, apply: (pp, v) => pp.lockAge = Math.round(v), cur: p => p.lockAge, min: 50, max: 75, range: () => [50, 70], when: p => p.lockMode === "locked" } },
 
   { param: "fee", el: "fee", repr: "pct", scen: "fee", label: { id: "fee-v", fmt: v => (v * 100).toFixed(2).replace(/0$/, "") },
     sweep: { label: "Fees (%)", kind: "pctDec", apply: (pp, v) => pp.fee = v / 100, cur: p => p.fee * 100, min: 0, max: 3, range: () => [0, 2], tw: p => [p.fee * 100 - 0.3, p.fee * 100 + 0.3] } },

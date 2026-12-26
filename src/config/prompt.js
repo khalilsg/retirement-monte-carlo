@@ -241,6 +241,16 @@ export function buildPrompt(bundle, normalized) {
     "  simulations do not shrink it)",
     "- Retirement lasts " + full.retYears + " years in the plan (retire at " + full.retAge + ", plan through " + p.endAge + ")");
 
+  // Both halves, because the fix differs: a plan that is short everywhere needs more
+  // money, one that is only short before the unlock date needs the same money elsewhere.
+  const b = full.bridge;
+  if (b) push(
+    "- Bridge to the locked accounts: **" + b.shortPct.toFixed(1) + "%** of paths run out of reachable money before age " + b.unlockAge + ",",
+    "  with the age-restricted accounts still holding a balance. That is counted as failure in the headline. If every",
+    "  account were reachable from day one, success would be " + b.openPct.toFixed(1) + "%, so the restriction itself costs " + b.costPct.toFixed(1) + " points.",
+    "  (Early withdrawal with a penalty is not modeled; a path that would need one is counted as failing.)",
+    "- Reachable money at retirement: " + money(b.p50[full.A]) + " median, " + money(b.p10[full.A]) + " at the 10th percentile");
+
   if (full.A > 0) push("- Median balance at retirement: " + money(full.medNest));
   push(
     "- Median ending balance: " + money(full.medEnd),

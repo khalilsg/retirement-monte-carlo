@@ -10,6 +10,9 @@ An interactive retirement simulator. It bootstraps **real annual market history 
 - **Spending strategies** — fixed real, or Guyton-Klinger-style guardrails
 - **Allocation** — fixed mix or a lifecycle glide path
 - **Income streams** — pensions / Social Security, COLA or nominal, dated either at fixed ages or *relative to retirement*, so a bridge job pinned to "the year I stop working" slides with the retirement-age slider (and with every point of a sweep or heatmap over it)
+- **Age-restricted accounts** (opt-in) — say how much of the balance and of each contribution sits in a 401(k) or IRA,
+  and retiring before the unlock age has to be bridged from the rest. Shows how often that bridge runs dry and how much
+  of the failure rate is the restriction itself rather than a shortage of money
 - **Taxes** — effective-rate gross-up on withdrawals
 - **Analysis** — sensitivity sweep, two-parameter success-surface heatmap, a tornado chart ranking your biggest levers, and sequence-of-returns risk attribution
 - **Step-up ladder** — retirement as a series of lifestyle tiers rather than one yes/no number: per tier, the earliest age you could stop at a given spend, or the most you could spend at a given age, solved by bisecting the simulation against a fixed target success rate — and compared side by side across named income scenarios
@@ -57,8 +60,8 @@ src/
     presets.js        built-in defaults + named presets
     codec.js          scenario <-> compact URL-safe share code
     prompt.js         the analysis prompt — pure serializer over everything computed
-  charts/             one module per visualization (fan, sweep, tornado, heat,
-                      sequence, ladder, corridor) + shared svg.js helpers
+  charts/             one module per visualization (fan, bridge, sweep, tornado,
+                      heat, sequence, ladder, corridor) + shared svg.js helpers
   ui/                 DOM glue: controls, outcome card, scenarios, orchestration
                       privacy.js — private-mode toggle, input masking, leak guards
                       ladder.js — the step-up ladder's tiers, scenarios, and editors
@@ -73,7 +76,7 @@ tools/                dev scripts (browser-check.mjs — end-to-end via Playwrig
 The engine, the parameter registry, and the scenario codec are pure and DOM-free, so they import straight into Node. No test framework, no build, no dependencies:
 
 ```bash
-node --test test/*.test.js                        # 96 tests, about a second
+node --test test/*.test.js                        # 107 tests, about a second
 node --test --test-reporter=spec test/*.test.js   # readable output when something fails
 ```
 
@@ -118,6 +121,27 @@ Use `git push --no-verify` for a genuine non-shipping push.
 `Copy link` produces `…/?s=<code>`, which loads those assumptions on open (`#s=<code>` works too, as does pasting either form into the load box).
 
 A code carries only the fields that differ from the built-in defaults, then goes out scrambled and base64url-encoded, so the numbers aren't legible in the address bar, a chat window, or a screen share. The Coast preset comes to 132 characters against 358 for the base64'd JSON the old format used. **The scrambling is obfuscation, not encryption** — the keystream is right there in [`src/config/codec.js`](src/config/codec.js) — so a scenario link is shared, not secret. Codes in the older format still load.
+
+### Age-restricted accounts
+A plan can hold plenty and still fail at 53, because the money is in a 401(k) that opens at 59½. Set **Account access**
+to *Some locked until a set age* and the balance splits in two. Until the unlock age, retirement spending can only come
+from the reachable part; a year it can't cover is a failure, however much is still locked. After that the two are one pot.
+
+The outcome card separates the two problems, because they have different fixes. It says how often reachable money ran
+out first, then the success rate you'd have with every account open. The difference is what the restriction costs: that
+part is solved by holding the same money somewhere else. A **bridge** card charts reachable money year by year up to
+the unlock date, on its own scale, and every other view (ladder, corridor,
+arrival range, sequence split) solves against the same constraint. A heatmap of *Retirement age* against *Balance
+locked* is the direct picture of how much bridge each year of early retirement needs.
+
+What it leaves out:
+
+- **Early access.** Penalized withdrawals, 72(t) schedules, and Roth conversion ladders aren't modeled, so a run that
+  would need one counts as failed. Set the unlock age to 55 for the Rule of 55, and count Roth contributions as reachable.
+- **Whole years only.** The default of 60 is the first full year after 59½.
+- **One mix, one tax rate.** Both parts share the plan's allocation and effective rate. A bridge you'd hold in cash or
+  bonds behaves differently, and withdrawals from a taxable account are often taxed less than the plan's rate assumes.
+- **Guardrails watch the total**, not the bridge, so they won't cut spending just because the reachable part is thin.
 
 ### Step-up ladder
 The other views all answer "how likely is *this* plan to work?" The ladder inverts it: you fix the success
@@ -240,6 +264,6 @@ https://khalilsg.github.io/retirement-monte-carlo/?demo
 Order of precedence on load: a shared `?s=` code first, then your saved default (unless `?demo` is set), then the built-in defaults. `?s=…&demo` therefore still opens the shared scenario — the flag only ever suppresses the saved default.
 
 ### Adding a tunable assumption
-Add one entry to the `PARAMS` list in [`src/config/parameters.js`](src/config/parameters.js) and its control to `index.html`. `readParams`, the live labels, the scenario save/share codec, and the sensitivity sweep / tornado / heatmap all derive from that registry automatically.
+Add one entry to the `PARAMS` list in [`src/config/parameters.js`](src/config/parameters.js) and its control to `index.html`. `readParams`, the live labels, the scenario save/share codec, and the sensitivity sweep / tornado / heatmap all derive from that registry automatically. Give it an `absent` value too: what a scenario saved before the entry existed should be read as.
 
 *Educational model, not personalized financial advice. Data: NYU Stern (Damodaran) for stock/bond returns; BLS CPI for inflation.*
