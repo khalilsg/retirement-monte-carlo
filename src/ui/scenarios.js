@@ -41,7 +41,10 @@ export function applyScenario(o) {
   // Writing the form directly would leave stale masked values behind, so drop the
   // masks first and let renderStreams/syncLabels put them back.
   clearMasks();
-  for (const e of SCENARIO_FIELDS) { const v = o[e.scen]; if (v == null) continue; el(e.el).value = e.domFromScen(v); }
+  // A preset or a saved default can predate a field just as a code can. Without the
+  // fallback it would inherit whatever the form held, and opening someone's old plan
+  // over one with locked accounts would quietly lock theirs too.
+  for (const e of SCENARIO_FIELDS) { const v = o[e.scen] == null ? e.absent : o[e.scen]; if (v == null) continue; el(e.el).value = e.domFromScen(v); }
   if (Array.isArray(o.st)) setStreams(o.st.map(s => ({ label: s.l != null ? s.l : "Income", amount: +s.a || 0, from: String(s.f != null ? s.f : ""), to: s.t == null ? "" : String(s.t), cola: !!s.c, basis: s.b ? "ret" : "age" })));
   // A code with no ladder leaves the current one alone rather than clearing it:
   // an untouched ladder re-seeds off the incoming plan on the next draw, and a

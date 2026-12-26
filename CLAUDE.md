@@ -49,11 +49,18 @@ and at every candidate age the ladder solver probes. `model.js:streamArrays` res
 both against the same `phaseOf().A` the simulation loops use, so a note in the UI can't
 drift from what the engine did.
 
+**Age-restricted accounts are a slice, not a second portfolio.** `model.js:lockOf` gives the
+locked dollars and the years `L` they stay locked; the simulators carry that slice beside an
+unchanged total, and a retired year with `y < L` fails when a withdrawal eats past
+`total - locked`. `L` is 0 whenever there is no bridge. Anything that re-solves from a later age
+(`arrival.js`, `corridor.js`) must pass the locked share *as of that age*, not today's.
+
 **The scenario codec is layered and back-compatible.** `config/codec.js` writes a v3
 body carrying only fields that differ from a frozen `BASE`, then wraps it in a v4
 XOR-scrambled base64url envelope. `BASE` is a deliberate snapshot, **kept separate from
 `BUILTIN` and never updated** — a code someone copied months ago must keep meaning what
-it meant then. The ladder rides in one `ld` field as its own sub-body, base64'd into an
+it meant then. A tunable added since declares an `absent` value in the registry instead, frozen
+the same way. The ladder rides in one `ld` field as its own sub-body, base64'd into an
 alphabet (`[A-Za-z0-9.-]`) that survives the outer grammar's escaper untouched. Extend
 the format by appending, never by repurposing an existing field, and check
 `test/codec.test.js` — compatibility is what it defends.

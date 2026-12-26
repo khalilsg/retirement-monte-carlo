@@ -434,6 +434,47 @@ await page.fill("#ret-age-v", "55");
 await settle(600);
 eq(await page.$eval("#contrib-field", n => n.hidden), false, "and typing a later retirement age brings it back");
 
+// --- age-restricted accounts ---
+await page.fill("#scen-code", "3~ca-45~ra-50~start-1500000~spend-60000~ct-40000");
+await page.click("#load-code");
+await settle(1500);
+const prob = async () => parseFloat(await page.textContent("#prob"));
+const unlocked = await prob();
+eq(await page.$eval("#lock-fields", n => n.hidden), true, "the lock's fields stay out of the way until asked for");
+eq(await page.$eval("#bridge-note", n => n.hidden), true, "and so does the bridge note");
+eq(await page.$eval("#bridge-card", n => n.hidden), true, "and the bridge card");
+await page.selectOption("#lock-mode", "locked");
+await page.fill("#lock-share-v", "75");
+await page.click("body");
+await settle(1800);
+const lockedProb = await prob();
+ok(lockedProb < unlocked - 3, `locking most of the balance lowers success (${unlocked}% -> ${lockedProb}%)`);
+const bridgeNote = await page.textContent("#bridge-note");
+ok(bridgeNote.includes(`success would be ${unlocked.toFixed(1)}%`), "the note's unrestricted figure is the one the page showed before the lock");
+eq(await page.$eval("#bridge-card", n => n.hidden), false, "the bridge card appears");
+const dry = await page.$eval("#bridge-table tbody tr:last-child", tr => [tr.firstChild.textContent, tr.lastChild.textContent]);
+eq(dry[0], "60", "its table runs to the unlock age");
+ok(parseFloat(dry[1]) > 0 && bridgeNote.includes(`in ${dry[1]} of runs`), `and ends on the note's share of runs that ran dry (${dry[1]})`);
+ok((await page.$$eval("#sweep-var option", os => os.map(o => o.value))).includes("lockShare"), "and the split is offered to the sweep");
+await page.click("#priv-toggle");
+await settle(1500);
+ok(!(await page.textContent("#bridge-note") + await page.textContent("#lock-split") + await page.textContent("#bridge-card")).includes("$"), "private mode covers the bridge card and both texts");
+await page.click("#priv-toggle");
+await settle(1200);
+await page.fill("#ret-age-v", "62");
+await page.click("body");
+await settle(1200);
+ok(/^Nothing to bridge/.test(await page.textContent("#bridge-note")), "retiring after the unlock age says there is no bridge");
+// The form still holds a lock here, and this code predates the idea of one.
+await page.fill("#scen-code", "3~ca-55");
+await page.click("#load-code");
+await settle(1200);
+eq(await page.inputValue("#lock-mode"), "open", "an older code opens unlocked rather than inheriting the form's lock");
+await page.selectOption("#lock-mode", "locked");
+await page.selectOption("#preset", "p_lean");
+await settle(1200);
+eq(await page.inputValue("#lock-mode"), "open", "and so does a preset");
+
 ok(noise.length === 0, `no console errors or page exceptions${noise.length ? ": " + noise.join(" | ") : ""}`);
 
 await browser.close();

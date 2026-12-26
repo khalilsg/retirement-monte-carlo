@@ -39,9 +39,9 @@ const MAX_STREAMS = 12, MAX_LABEL = 40;
 // The baseline a code is a diff against. It is a snapshot of the built-in defaults,
 // deliberately *frozen and separate* from BUILTIN: if a built-in default ever
 // changes, every code already shared must keep meaning what it meant when it was
-// copied, so change BUILTIN freely and leave this alone. Keys absent here (a tunable
-// added later) are simply always written out, which is the right behavior — an older
-// code that predates the field just leaves it at its HTML default.
+// copied, so change BUILTIN freely and leave this alone. A tunable added later doesn't
+// go here either: it declares its own `absent` value in the registry, which ABSENT below
+// collects and which plays the same role under the same rule.
 const BASE = Object.freeze({
   start: 1500000, spend: 70000, ca: 65, ra: 65, ea: 95, ct: 0, fee: 0.2, tx: 0,
   sm: "fixed", gb: 20, gs: 10, gf: 80, gc: 120, am: "fixed", stk: 60, gsv: 60, gev: 30,
@@ -50,6 +50,11 @@ const BASE = Object.freeze({
 
 const FIELD_BY_KEY = {};
 for (const e of SCENARIO_FIELDS) FIELD_BY_KEY[e.scen] = e;
+
+// What a code says about fields newer than BASE when it doesn't mention them.
+const ABSENT = {};
+for (const e of SCENARIO_FIELDS) if (e.absent != null) ABSENT[e.scen] = e.absent;
+const baseOf = k => k in BASE ? BASE[k] : ABSENT[k];
 
 // ---------- Free text (stream labels) ----------
 // Percent-escape everything encodeURIComponent would leave that we use structurally,
@@ -70,7 +75,7 @@ function decField(e, raw) {
   if (e.opts && /^\d+$/.test(raw) && e.opts[+raw] != null) return e.opts[+raw];
   if (e.repr === "select") return decTxt(raw);
   const n = +raw;
-  return isFinite(n) && raw !== "" ? n : BASE[e.scen];
+  return isFinite(n) && raw !== "" ? n : baseOf(e.scen);
 }
 // Scenario values are numbers or select strings; compare loosely so 60 and "60" match.
 const same = (a, b) => b !== undefined && String(a) === String(b);
@@ -191,7 +196,7 @@ function encodeBody(o) {
   const parts = [V];
   for (const e of SCENARIO_FIELDS) {
     const v = o[e.scen];
-    if (v == null || same(v, BASE[e.scen])) continue;
+    if (v == null || same(v, baseOf(e.scen))) continue;
     parts.push(e.scen + KV + encField(e, v));
   }
   if (Array.isArray(o.st)) {
@@ -208,7 +213,7 @@ function encodeBody(o) {
 // Start from the baseline and lay the code's fields over it; anything the code
 // omitted was, by definition, the default.
 function decodeV3(s) {
-  const o = Object.assign({}, BASE, { v: 3, st: BASE.st.map(x => Object.assign({}, x)) });
+  const o = Object.assign({}, ABSENT, BASE, { v: 3, st: BASE.st.map(x => Object.assign({}, x)) });
   for (const rec of s.split(REC).slice(1)) {
     const i = rec.indexOf(KV);
     if (i < 0) continue;

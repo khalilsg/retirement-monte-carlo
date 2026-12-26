@@ -89,11 +89,23 @@ export function solveCorridor(p, nSims, cfg, tier, variant, cell) {
   // Held for every probe: retiring on this rung's date, at this rung's spend. Only
   // the age we are standing at and the balance we are standing on will vary.
   const held = Object.assign({}, base, { retAge: t.date, spend: t.spend });
-  const hi = startCap(p, t.spend);
+  // The projected track, from the same plan and the same sampling matrix, so the two
+  // lines are comparable rather than two separate stories about the same years. Run
+  // first because, with age-restricted accounts, it also says how the balance is
+  // expected to be split at each age — and a requirement stated as one total only means
+  // anything for a particular split. So the line reads "this much, divided the way your
+  // plan is on course to divide it".
+  const r = simFull(held, nSims);
+  const lockedAt = age => r.bridge ? r.bridge.lockedAt[age - p.curAge] || 0 : p.lockShare || 0;
+  // When the reachable slice is what binds, the total has to be larger by however thin
+  // that slice is, so the ceiling stretches with it. Bounded, since at 100% locked no
+  // balance helps and "none" is then the right answer.
+  const thin = r.bridge ? Math.max(0.05, 1 - Math.max(...r.bridge.lockedAt)) : 1;
+  const hi = startCap(p, t.spend) / thin;
 
   const points = ages.map(age => {
     // Standing at `age` with some balance, still contributing through to the date.
-    const at = prober(Object.assign({}, held, { curAge: age }), nSims, (q, v) => { q.start = v; });
+    const at = prober(Object.assign({}, held, { curAge: age, lockShare: lockedAt(age) }), nSims, (q, v) => { q.start = v; });
     // Rising: more money can only help, so the answer is the lowest balance that
     // still clears. "all" means even arriving at this age with nothing still clears
     // — contributions and income carry the rung on their own — and "none" means no
@@ -101,9 +113,6 @@ export function solveCorridor(p, nSims, cfg, tier, variant, cell) {
     return Object.assign({ age }, bisect(at, 0, hi, cfg.target, START_TOL, true, false));
   });
 
-  // The projected track, from the same plan and the same sampling matrix, so the two
-  // lines are comparable rather than two separate stories about the same years.
-  const r = simFull(held, nSims);
   const bands = { ages: [], p10: [], p25: [], p50: [], p75: [], p90: [] };
   for (let i = 0; i <= r.A; i++) {
     bands.ages.push(p.curAge + i);

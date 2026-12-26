@@ -9,6 +9,7 @@ import {
 import { renderOutcome } from "./outcome.js";
 import { flushSummary } from "./announce.js";
 import { renderFan } from "../charts/fan.js";
+import { renderBridge } from "../charts/bridge.js";
 import { renderSequence, drawSequence } from "../charts/sequence.js";
 import { renderTornado } from "../charts/tornado.js";
 import { renderSweep } from "../charts/sweep.js";
@@ -31,7 +32,7 @@ function recomputeLight() {
   ensureIndex(nSims, p.blockLen);
   const r = simFull(p, nSims);
   el("run-note").textContent = nSims.toLocaleString("en-US") + " sims · " + (p.blockLen > 1 ? p.blockLen + "-yr blocks" : "iid") + " · 1928–2025";
-  renderOutcome(r); renderFan(r);
+  renderOutcome(r); renderBridge(r); renderFan(r);
 }
 
 // Heavy path: the sequence card, sensitivity sweep, tornado, heatmap, and step-up
@@ -105,10 +106,10 @@ const debouncedLadder = debounce(drawLadder, TYPING_MS);
 function attachEvents() {
   const attachMoney = id => { const e = el(id); e.addEventListener("blur", () => { if (isPrivate()) return; e.value = commafy(parseNum(e.value)); commitTyping(); }); e.addEventListener("input", scheduleTyping); };
   ["start", "spend", "contrib"].forEach(attachMoney);
-  ["stock", "fee", "tax", "g-band", "g-step", "g-floor", "g-ceiling", "glide-start", "glide-end", "block-len"].forEach(id => el(id).addEventListener("input", scheduleLive));
+  ["stock", "fee", "tax", "g-band", "g-step", "g-floor", "g-ceiling", "glide-start", "glide-end", "block-len", "lock-share", "lock-contrib", "lock-age"].forEach(id => el(id).addEventListener("input", scheduleLive));
   ["cur-age", "ret-age", "end-age"].forEach(id => el(id).addEventListener("input", () => { toggleModePanels(); scheduleLive(); }));
   el("sims").addEventListener("change", debounced);
-  ["spend-mode", "alloc-mode", "sample-mode"].forEach(id => el(id).addEventListener("change", () => { toggleModePanels(); buildSweepOptions(); fillSweepRange(); buildHeatOptions(); fillHeatRange("x"); fillHeatRange("y"); debounced(); }));
+  ["spend-mode", "alloc-mode", "sample-mode", "lock-mode"].forEach(id => el(id).addEventListener("change", () => { toggleModePanels(); buildSweepOptions(); fillSweepRange(); buildHeatOptions(); fillHeatRange("x"); fillHeatRange("y"); debounced(); }));
   el("hx-var").addEventListener("change", () => { fillHeatRange("x"); renderHeat(); });
   el("hy-var").addEventListener("change", () => { fillHeatRange("y"); renderHeat(); });
   el("heat-swap").addEventListener("click", () => {
